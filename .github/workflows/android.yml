@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,7 +15,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Unzip project
-        run: unzip -q L3BTI.zip
+        run: |
+          ZIP=$(find . -maxdepth 3 -name '*.zip' | head -n1)
+          echo "Found zip: $ZIP"
+          unzip -qo "$ZIP"
+          ls
 
       - uses: actions/setup-java@v4
         with:
@@ -29,9 +36,16 @@ jobs:
 
       - name: Build debug APK
         working-directory: L3BTI
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon -PappVersionCode=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: L3BTI-debug-apk
           path: L3BTI/app/build/outputs/apk/debug/*.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: L3BTI v${{ github.run_number }}
+          files: L3BTI/app/build/outputs/apk/debug/app-debug.apk
